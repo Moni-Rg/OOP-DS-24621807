@@ -1,0 +1,143 @@
+package jsonparser;
+
+/** Parses JSON text into the program's object model. */
+public class JsonParser {
+    private final String text;
+    private int position;
+
+    public JsonParser(String text) {
+        this.text = text;
+        this.position = 0;
+    }
+
+    public JsonValue parse() throws JsonParseException {
+        skipWhitespace();
+        JsonValue value = parseValue();
+        skipWhitespace();
+        if (position != text.length()) {
+            throw error("Unexpected symbol after JSON value");
+        }
+        return value;
+    }
+
+    private JsonValue parseValue() throws JsonParseException {
+        skipWhitespace();
+        if (position >= text.length()) throw error("Unexpected end of input");
+        char c = text.charAt(position);
+        if (c == '{') return parseObject();
+        if (c == '[') return parseArray();
+        if (c == '"') return new JsonString(parseString());
+        if (c == '-' || Character.isDigit(c)) return parseNumber();
+        if (match("true")) return new JsonBoolean(true);
+        if (match("false")) return new JsonBoolean(false);
+        if (match("null")) return new JsonNull();
+        throw error("Invalid JSON value");
+    }
+
+    private JsonObject parseObject() throws JsonParseException {
+        expect('{');
+        JsonObject object = new JsonObject();
+        skipWhitespace();
+        if (peek('}')) { position++; return object; }
+        while (true) {
+            skipWhitespace();
+            if (!peek('"')) throw error("Object keys must be strings");
+            String key = parseString();
+            skipWhitespace();
+            expect(':');
+            JsonValue value = parseValue();
+            object.put(key, value);
+            skipWhitespace();
+            if (peek('}')) { position++; break; }
+            expect(',');
+        }
+        return object;
+    }
+
+    private JsonArray parseArray() throws JsonParseException {
+        expect('[');
+        JsonArray array = new JsonArray();
+        skipWhitespace();
+        if (peek(']')) { position++; return array; }
+        while (true) {
+            array.add(parseValue());
+            skipWhitespace();
+            if (peek(']')) { position++; break; }
+            expect(',');
+        }
+        return array;
+    }
+
+    private String parseString() throws JsonParseException {
+        expect('"');
+        StringBuilder sb = new StringBuilder();
+        while (position < text.length()) {
+            char c = text.charAt(position++);
+            if (c == '"') return sb.toString();
+            if (c == '\\') {
+                if (position >= text.length()) throw error("Invalid escape sequence");
+                char next = text.charAt(position++);
+                switch (next) {
+                    case '"' -> sb.append('"');
+                    case '\\' -> sb.append('\\');
+                    case '/' -> sb.append('/');
+                    case 'b' -> sb.append('\b');
+                    case 'f' -> sb.append('\f');
+                    case 'n' -> sb.append('\n');
+                    case 'r' -> sb.append('\r');
+                    case 't' -> sb.append('\t');
+                    default -> throw error("Unsupported escape sequence");
+                }
+            } else {
+                sb.append(c);
+            }
+        }
+        throw error("Unclosed string");
+    }
+
+    private JsonNumber parseNumber() throws JsonParseException {
+        int start = position;
+        if (peek('-')) position++;
+        if (position >= text.length()) throw error("Invalid number");
+        if (peek('0')) position++;
+        else if (Character.isDigit(text.charAt(position))) while (position < text.length() && Character.isDigit(text.charAt(position))) position++;
+        else throw error("Invalid number");
+        if (position < text.length() && text.charAt(position) == '.') {
+            position++;
+            if (position >= text.length() || !Character.isDigit(text.charAt(position))) throw error("Invalid decimal number");
+            while (position < text.length() && Character.isDigit(text.charAt(position))) position++;
+        }
+        if (position < text.length() && (text.charAt(position) == 'e' || text.charAt(position) == 'E')) {
+            position++;
+            if (position < text.length() && (text.charAt(position) == '+' || text.charAt(position) == '-')) position++;
+            if (position >= text.length() || !Character.isDigit(text.charAt(position))) throw error("Invalid exponent");
+            while (position < text.length() && Character.isDigit(text.charAt(position))) position++;
+        }
+        return new JsonNumber(text.substring(start, position));
+    }
+
+    private void skipWhitespace() {
+        while (position < text.length() && Character.isWhitespace(text.charAt(position))) position++;
+    }
+
+    private boolean match(String word) {
+        if (text.startsWith(word, position)) {
+            position += word.length();
+            return true;
+        }
+        return false;
+    }
+
+    private boolean peek(char c) {
+        return position < text.length() && text.charAt(position) == c;
+    }
+
+    private void expect(char c) throws JsonParseException {
+        if (!peek(c)) throw error("Expected '" + c + "'");
+        position++;
+    }
+
+    private JsonParseException error(String message) {
+        return new JsonParseException(message + " at position " + position);
+    }
+}

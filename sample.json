@@ -1,0 +1,36 @@
+package jsonparser;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Represents a JSON array. */
+public class JsonArray extends JsonValue {
+    private final ArrayList<JsonValue> values = new ArrayList<>();
+    public void add(JsonValue value) { values.add(value); }
+    public void set(int index, JsonValue value) { values.set(index, value); }
+    public JsonValue get(int index) { return values.get(index); }
+    public JsonValue remove(int index) { return values.remove(index); }
+    public int size() { return values.size(); }
+    public List<JsonValue> values() { return values; }
+
+    @Override public String toPrettyString(int indent) {
+        if (values.isEmpty()) return "[]";
+        StringBuilder sb = new StringBuilder("[\n");
+        for (int i = 0; i < values.size(); i++) {
+            sb.append(spaces(indent + 2)).append(values.get(i).toPrettyString(indent + 2));
+            if (i < values.size() - 1) sb.append(',');
+            sb.append('\n');
+        }
+        sb.append(spaces(indent)).append(']');
+        return sb.toString();
+    }
+
+    @Override public String toCompactString() {
+        StringBuilder sb = new StringBuilder("[");
+        for (int i = 0; i < values.size(); i++) {
+            sb.append(values.get(i).toCompactString());
+            if (i < values.size() - 1) sb.append(',');
+        }
+        return sb.append(']').toString();
+    }
+}

@@ -1,0 +1,40 @@
+package jsonparser;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+
+/** Represents a JSON object with key-value pairs. */
+public class JsonObject extends JsonValue {
+    private final LinkedHashMap<String, JsonValue> values = new LinkedHashMap<>();
+
+    public void put(String key, JsonValue value) { values.put(key, value); }
+    public JsonValue get(String key) { return values.get(key); }
+    public JsonValue remove(String key) { return values.remove(key); }
+    public boolean containsKey(String key) { return values.containsKey(key); }
+    public Set<Map.Entry<String, JsonValue>> entries() { return values.entrySet(); }
+
+    @Override public String toPrettyString(int indent) {
+        if (values.isEmpty()) return "{}";
+        StringBuilder sb = new StringBuilder("{\n");
+        int i = 0;
+        for (Map.Entry<String, JsonValue> entry : values.entrySet()) {
+            sb.append(spaces(indent + 2)).append("\"").append(JsonString.escape(entry.getKey())).append("\": ")
+              .append(entry.getValue().toPrettyString(indent + 2));
+            if (++i < values.size()) sb.append(',');
+            sb.append('\n');
+        }
+        sb.append(spaces(indent)).append('}');
+        return sb.toString();
+    }
+
+    @Override public String toCompactString() {
+        StringBuilder sb = new StringBuilder("{");
+        int i = 0;
+        for (Map.Entry<String, JsonValue> entry : values.entrySet()) {
+            sb.append("\"").append(JsonString.escape(entry.getKey())).append("\":").append(entry.getValue().toCompactString());
+            if (++i < values.size()) sb.append(',');
+        }
+        return sb.append('}').toString();
+    }
+}
